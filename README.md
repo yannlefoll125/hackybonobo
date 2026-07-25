@@ -94,7 +94,8 @@ The popup lists the catalog after synchronization. Each compatible script has an
 extension-local enable/disable toggle; that choice is retained across later catalog
 reloads. **Active on page** means the script started in the current document. Toggle
 changes control future page loads, so a script that already ran remains marked active
-until the page is reloaded.
+until the page is reloaded. The pinned extension icon shows a green indicator in its
+bottom-left corner while at least one script has started in the current tab.
 
 The disabled `regex-example.user.js.disabled` file demonstrates regex matching. Rename
 it to end in `.user.js`, press **Reload scripts**, and it becomes part of the catalog.

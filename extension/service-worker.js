@@ -7,6 +7,28 @@ import {
 
 let synchronization = null;
 
+const ACTION_ICONS = {
+  inactive: {
+    16: "icons/action-16.png",
+    32: "icons/action-32.png"
+  },
+  active: {
+    16: "icons/action-active-16.png",
+    32: "icons/action-active-32.png"
+  }
+};
+
+async function setActionActive(tabId, active) {
+  if (typeof tabId !== "number") return;
+  await Promise.all([
+    chrome.action.setIcon({ tabId, path: active ? ACTION_ICONS.active : ACTION_ICONS.inactive }),
+    chrome.action.setTitle({
+      tabId,
+      title: active ? "HackyBonobo — script active" : "HackyBonobo — no active scripts"
+    })
+  ]);
+}
+
 function storageGet(keys) {
   return chrome.storage.local.get(keys);
 }
@@ -188,9 +210,15 @@ async function setScriptEnabled(id, enabled) {
   return { id, enabled };
 }
 
-chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
+chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   const run = async () => {
     switch (message?.type) {
+      case "HB_PAGE_READY":
+        await setActionActive(sender.tab?.id, false);
+        return null;
+      case "HB_SCRIPT_ACTIVE":
+        await setActionActive(sender.tab?.id, true);
+        return null;
       case "HB_STATUS":
         return status();
       case "HB_SYNC":
@@ -208,4 +236,8 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
     (error) => sendResponse({ ok: false, error: error?.message || String(error) })
   );
   return true;
+});
+
+chrome.tabs.onUpdated.addListener((tabId, changeInfo) => {
+  if (changeInfo.status === "loading") setActionActive(tabId, false).catch(() => {});
 });

@@ -3,7 +3,9 @@ import test from "node:test";
 
 const registrations = new Map();
 const storage = {};
+const actionState = new Map();
 let listener;
+let tabUpdatedListener;
 let backendScripts = [makeScript("one")];
 
 function makeScript(id, overrides = {}) {
@@ -35,6 +37,14 @@ function makeScript(id, overrides = {}) {
 }
 
 globalThis.chrome = {
+  action: {
+    async setIcon({ tabId, path }) {
+      actionState.set(tabId, { ...(actionState.get(tabId) || {}), path });
+    },
+    async setTitle({ tabId, title }) {
+      actionState.set(tabId, { ...(actionState.get(tabId) || {}), title });
+    }
+  },
   storage: {
     local: {
       async get(keys) {
@@ -74,6 +84,13 @@ globalThis.chrome = {
         listener = value;
       }
     }
+  },
+  tabs: {
+    onUpdated: {
+      addListener(value) {
+        tabUpdatedListener = value;
+      }
+    }
   }
 };
 
@@ -90,15 +107,29 @@ globalThis.fetch = async (_url, options) => {
 
 await import("../service-worker.js");
 
-function send(message) {
+function send(message, sender = {}) {
   return new Promise((resolve, reject) => {
-    const asyncResponse = listener(message, {}, (response) => {
+    const asyncResponse = listener(message, sender, (response) => {
       if (response.ok) resolve(response.value);
       else reject(new Error(response.error));
     });
     assert.equal(asyncResponse, true);
   });
 }
+
+test("page activity controls the per-tab action icon", async () => {
+  const sender = { tab: { id: 42 } };
+  await send({ type: "HB_PAGE_READY" }, sender);
+  assert.equal(actionState.get(42).path[16], "icons/action-16.png");
+  assert.match(actionState.get(42).title, /no active scripts/);
+
+  await send({ type: "HB_SCRIPT_ACTIVE", id: "one" }, sender);
+  assert.equal(actionState.get(42).path[16], "icons/action-active-16.png");
+  assert.match(actionState.get(42).title, /script active/);
+
+  tabUpdatedListener(42, { status: "loading" });
+  assert.equal(actionState.get(42).path[16], "icons/action-16.png");
+});
 
 test("explicit sync adds, updates, and removes desired registrations", async () => {
   const settings = { endpoint: "http://127.0.0.1:8787", token: "test-token" };
