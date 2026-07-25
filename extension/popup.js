@@ -6,6 +6,10 @@ const importButton = document.querySelector("#import");
 const clearButton = document.querySelector("#clear");
 const requirements = document.querySelector("#requirements");
 const result = document.querySelector("#result");
+const scriptList = document.querySelector("#script-list");
+const scriptCount = document.querySelector("#script-count");
+
+let isBusy = false;
 
 function send(message) {
   return new Promise((resolve, reject) => {
@@ -23,9 +27,94 @@ function showResult(text, kind = "") {
 }
 
 function setBusy(busy) {
+  isBusy = busy;
   reloadButton.disabled = busy;
   clearButton.disabled = busy;
+  importButton.disabled = busy;
+  for (const toggle of scriptList.querySelectorAll("input[type=checkbox]")) {
+    toggle.disabled = busy || toggle.dataset.compatible !== "true";
+  }
   reloadButton.textContent = busy ? "Reloading…" : "Reload scripts";
+}
+
+function queryActiveTab() {
+  return new Promise((resolve) => {
+    chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
+      if (chrome.runtime.lastError) return resolve(null);
+      resolve(tabs[0] || null);
+    });
+  });
+}
+
+async function loadPageState() {
+  const tab = await queryActiveTab();
+  if (!tab?.id) return { available: false, activeScriptIds: [] };
+  return new Promise((resolve) => {
+    chrome.tabs.sendMessage(tab.id, { type: "HB_PAGE_STATUS" }, (response) => {
+      if (chrome.runtime.lastError || !response) {
+        resolve({ available: false, activeScriptIds: [] });
+      } else {
+        resolve({ available: true, activeScriptIds: response.activeScriptIds || [] });
+      }
+    });
+  });
+}
+
+function renderScripts(scripts, pageState) {
+  scriptList.replaceChildren();
+  scriptCount.textContent = String(scripts.length);
+  if (!scripts.length) {
+    const empty = document.createElement("p");
+    empty.className = "empty";
+    empty.textContent = "No scripts loaded. Reload from the backend to populate this list.";
+    scriptList.append(empty);
+    return;
+  }
+
+  const activeIds = new Set(pageState.activeScriptIds);
+  for (const script of scripts) {
+    const row = document.createElement("article");
+    row.className = "script-row";
+
+    const copy = document.createElement("div");
+    copy.className = "script-copy";
+    const name = document.createElement("h3");
+    name.textContent = script.name;
+    const details = document.createElement("p");
+    const detailParts = [];
+    if (script.version) detailParts.push(`v${script.version}`);
+    if (!script.compatible) detailParts.push("Unsupported features");
+    else if (!script.registered && script.enabled) detailParts.push("Not registered");
+    details.textContent = detailParts.join(" · ") || script.id;
+    details.title = script.id;
+    copy.append(name, details);
+
+    const controls = document.createElement("div");
+    controls.className = "script-controls";
+    const active = activeIds.has(script.id);
+    const state = document.createElement("span");
+    state.className = `page-state ${active ? "active" : ""}`;
+    state.textContent = active
+      ? "Active on page"
+      : pageState.available ? "Inactive on page" : "Page unavailable";
+
+    const toggleLabel = document.createElement("label");
+    toggleLabel.className = "switch";
+    toggleLabel.title = script.compatible ? "Enable or disable this script" : "This script is incompatible";
+    const toggle = document.createElement("input");
+    toggle.type = "checkbox";
+    toggle.checked = script.enabled;
+    toggle.disabled = isBusy || !script.compatible;
+    toggle.dataset.scriptId = script.id;
+    toggle.dataset.compatible = String(script.compatible);
+    toggle.setAttribute("aria-label", `${script.enabled ? "Disable" : "Enable"} ${script.name}`);
+    const slider = document.createElement("span");
+    slider.className = "slider";
+    toggleLabel.append(toggle, slider);
+    controls.append(state, toggleLabel);
+    row.append(copy, controls);
+    scriptList.append(row);
+  }
 }
 
 function describeLastSync(lastSync) {
@@ -37,7 +126,10 @@ function describeLastSync(lastSync) {
 
 async function loadStatus() {
   try {
-    const status = await send({ type: "HB_STATUS" });
+    const [status, pageState] = await Promise.all([
+      send({ type: "HB_STATUS" }),
+      loadPageState()
+    ]);
     endpoint.value = status.settings.endpoint;
     token.value = status.settings.token;
     const notices = [];
@@ -48,6 +140,7 @@ async function loadStatus() {
     requirements.textContent = notices.join(" ");
     requirements.classList.toggle("visible", notices.length > 0);
     showResult(describeLastSync(status.lastSync), status.lastSync?.ok ? "success" : "");
+    renderScripts(status.scripts || [], pageState);
   } catch (error) {
     showResult(error.message, "error");
   }
@@ -61,6 +154,7 @@ form.addEventListener("submit", async (event) => {
       type: "HB_SYNC",
       settings: { endpoint: endpoint.value, token: token.value }
     });
+    await loadStatus();
     showResult(describeLastSync(sync), "success");
   } catch (error) {
     showResult(error.message, "error");
@@ -73,8 +167,29 @@ clearButton.addEventListener("click", async () => {
   setBusy(true);
   try {
     const cleared = await send({ type: "HB_CLEAR" });
+    await loadStatus();
     showResult(describeLastSync(cleared), "success");
   } catch (error) {
+    showResult(error.message, "error");
+  } finally {
+    setBusy(false);
+  }
+});
+
+scriptList.addEventListener("change", async (event) => {
+  const toggle = event.target.closest("input[data-script-id]");
+  if (!toggle) return;
+  const desired = toggle.checked;
+  setBusy(true);
+  try {
+    await send({
+      type: "HB_SET_SCRIPT_ENABLED",
+      id: toggle.dataset.scriptId,
+      enabled: desired
+    });
+    await loadStatus();
+  } catch (error) {
+    toggle.checked = !desired;
     showResult(error.message, "error");
   } finally {
     setBusy(false);

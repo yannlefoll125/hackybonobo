@@ -28,7 +28,7 @@ async function userScriptsState() {
   }
   try {
     const scripts = await chrome.userScripts.getScripts();
-    return { available: true, count: scripts.length };
+    return { available: true, count: scripts.length, ids: scripts.map((script) => script.id) };
   } catch (error) {
     return {
       available: false,
@@ -38,12 +38,27 @@ async function userScriptsState() {
 }
 
 async function status() {
-  const stored = await storageGet(["settings", "lastSync"]);
+  const stored = await storageGet(["settings", "lastSync", "catalog", "scriptOverrides"]);
   const scriptState = await userScriptsState();
+  const registeredIds = new Set(scriptState.ids || []);
+  const overrides = stored.scriptOverrides || {};
+  const scripts = (stored.catalog?.scripts || []).map((script) => ({
+    id: script.id,
+    name: script.metadata.name,
+    version: script.metadata.version,
+    description: script.metadata.description,
+    enabled: Object.prototype.hasOwnProperty.call(overrides, script.id)
+      ? overrides[script.id]
+      : script.enabled,
+    compatible: script.compatible,
+    registered: registeredIds.has(script.id),
+    diagnostics: script.diagnostics || []
+  }));
   return {
     settings: { ...DEFAULT_SETTINGS, ...(stored.settings || {}) },
     lastSync: stored.lastSync || null,
     userScripts: scriptState,
+    scripts,
     incognitoAllowed: await incognitoAllowed()
   };
 }
@@ -94,8 +109,18 @@ async function synchronizeNow(rawSettings) {
   const settings = normalizeSettings(rawSettings);
   await chrome.userScripts.getScripts(); // Produces the browser's useful disabled-API error.
   const catalog = await fetchCatalog(settings);
-  const result = await reconcile(desiredRegistrations(catalog));
-  const skipped = catalog.scripts.filter((script) => script.enabled && !script.compatible).length;
+  const stored = await storageGet(["scriptOverrides"]);
+  const catalogIds = new Set(catalog.scripts.map((script) => script.id));
+  const scriptOverrides = Object.fromEntries(
+    Object.entries(stored.scriptOverrides || {}).filter(([id]) => catalogIds.has(id))
+  );
+  const result = await reconcile(desiredRegistrations(catalog, scriptOverrides));
+  const skipped = catalog.scripts.filter((script) => {
+    const enabled = Object.prototype.hasOwnProperty.call(scriptOverrides, script.id)
+      ? scriptOverrides[script.id]
+      : script.enabled;
+    return enabled && !script.compatible;
+  }).length;
   const lastSync = {
     ok: true,
     at: new Date().toISOString(),
@@ -104,7 +129,7 @@ async function synchronizeNow(rawSettings) {
     skipped,
     ...result
   };
-  await storageSet({ settings, lastSync });
+  await storageSet({ settings, lastSync, catalog, scriptOverrides });
   return lastSync;
 }
 
@@ -122,8 +147,26 @@ async function clearScripts() {
   const existing = await chrome.userScripts.getScripts();
   if (existing.length) await chrome.userScripts.unregister();
   const lastSync = { ok: true, at: new Date().toISOString(), cleared: existing.length };
-  await storageSet({ lastSync });
+  await storageSet({ lastSync, catalog: null, scriptOverrides: {} });
   return lastSync;
+}
+
+async function setScriptEnabled(id, enabled) {
+  if (!chrome.userScripts) throw new Error("User Scripts are disabled.");
+  if (typeof id !== "string" || typeof enabled !== "boolean") {
+    throw new Error("Invalid script toggle request");
+  }
+  const stored = await storageGet(["catalog", "scriptOverrides"]);
+  const catalog = stored.catalog;
+  if (!catalog) throw new Error("Reload scripts before changing their state.");
+  const script = catalog.scripts.find((item) => item.id === id);
+  if (!script) throw new Error("The script is no longer in the loaded catalog.");
+  if (!script.compatible && enabled) throw new Error("This script uses unsupported features.");
+
+  const scriptOverrides = { ...(stored.scriptOverrides || {}), [id]: enabled };
+  await reconcile(desiredRegistrations(catalog, scriptOverrides));
+  await storageSet({ scriptOverrides });
+  return { id, enabled };
 }
 
 chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
@@ -135,6 +178,8 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
         return synchronizeOnce(message.settings);
       case "HB_CLEAR":
         return clearScripts();
+      case "HB_SET_SCRIPT_ENABLED":
+        return setScriptEnabled(message.id, message.enabled);
       default:
         throw new Error("Unknown HackyBonobo command");
     }

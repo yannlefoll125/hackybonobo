@@ -55,6 +55,7 @@ test("validates and maps a native match script", () => {
   assert.equal(registration.runAt, "document_idle");
   assert.equal(registration.world, "USER_SCRIPT");
   assert.equal(registration.allFrames, false);
+  assert.match(registration.js[0].code, /hackybonobo:script-active/);
 });
 
 test("uses a coarse match and guard for regex includes", () => {
@@ -77,6 +78,18 @@ test("skips disabled and incompatible scripts", () => {
     script({ id: "incompatible", compatible: false })
   ]));
   assert.deepEqual(registrations.map((item) => item.id), ["enabled"]);
+});
+
+test("extension overrides can enable or disable catalog scripts", () => {
+  const scripts = catalog([
+    script({ id: "default-on" }),
+    script({ id: "default-off", enabled: false })
+  ]);
+  const registrations = desiredRegistrations(scripts, {
+    "default-on": false,
+    "default-off": true
+  });
+  assert.deepEqual(registrations.map((item) => item.id), ["default-off"]);
 });
 
 test("only accepts a loopback backend", () => {

@@ -74,6 +74,10 @@ API token:   hackybonobo-poc-token
 
 Press **Reload scripts**. The popup should report one registered script.
 
+The loaded-script list shows the example script, its enable/disable toggle, and whether
+it has run in the current page. On browser-internal pages, where extensions cannot
+inject, the page state is shown as unavailable.
+
 If you enabled **Allow User Scripts** while the popup was open, close and reopen the
 popup before pressing the button.
 

@@ -7,6 +7,7 @@ export const DEFAULT_SETTINGS = Object.freeze({
 const SCRIPT_ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/;
 const RUN_AT = new Set(["document-start", "document-end", "document-idle"]);
 const INJECT_INTO = new Set(["auto", "content", "page"]);
+const ACTIVATION_EVENT = "hackybonobo:script-active";
 
 function assert(condition, message) {
   if (!condition) throw new Error(`Invalid backend response: ${message}`);
@@ -110,6 +111,11 @@ function matchPatternSource(pattern) {
   return { source: `^${schemeSource}:\\/\\/${hostSource}${pathSource}$`, flags: "" };
 }
 
+function activatedCode(script) {
+  const marker = `globalThis.document?.dispatchEvent(new CustomEvent(${JSON.stringify(ACTIVATION_EVENT)}, { detail: ${JSON.stringify(script.id)} }));`;
+  return `${marker}\n${script.code}`;
+}
+
 function guardCode(script) {
   // @match and @include are a union in userscript metadata. Chromium can perform
   // the entire positive match when @include is absent; otherwise the wrapper
@@ -119,7 +125,7 @@ function guardCode(script) {
     ? [...script.metadata.matches.map(matchPatternSource), ...includes]
     : [];
   const excludes = script.metadata.excludes.map(globOrRegexSource);
-  if (positives.length === 0 && excludes.length === 0) return script.code;
+  if (positives.length === 0 && excludes.length === 0) return activatedCode(script);
 
   const includeJson = JSON.stringify(positives);
   const excludeJson = JSON.stringify(excludes);
@@ -131,7 +137,7 @@ function guardCode(script) {
   if (hbIncludes.length && !hbIncludes.some(hbTest)) return;
   if (hbExcludes.some(hbTest)) return;
   (() => {
-${script.code}
+${activatedCode(script)}
   })();
 })();`;
 }
@@ -153,8 +159,13 @@ export function buildRegistration(script) {
   };
 }
 
-export function desiredRegistrations(catalog) {
+export function desiredRegistrations(catalog, enabledOverrides = {}) {
   return catalog.scripts
-    .filter((script) => script.enabled && script.compatible)
+    .filter((script) => {
+      const enabled = Object.prototype.hasOwnProperty.call(enabledOverrides, script.id)
+        ? enabledOverrides[script.id]
+        : script.enabled;
+      return enabled && script.compatible;
+    })
     .map(buildRegistration);
 }

@@ -121,6 +121,28 @@ test("explicit sync adds, updates, and removes desired registrations", async () 
   assert.equal(status.incognitoAllowed, true);
   assert.equal(status.userScripts.count, 1);
   assert.equal(status.settings.token, "test-token");
+  assert.deepEqual(status.scripts.map((script) => script.id), ["two"]);
+  assert.equal(status.scripts[0].enabled, true);
+  assert.equal(status.scripts[0].registered, true);
+});
+
+test("a per-script toggle reconciles registrations and survives catalog reloads", async () => {
+  await send({ type: "HB_SET_SCRIPT_ENABLED", id: "two", enabled: false });
+  assert.equal(registrations.size, 0);
+  let current = await send({ type: "HB_STATUS" });
+  assert.equal(current.scripts[0].enabled, false);
+  assert.equal(current.scripts[0].registered, false);
+
+  await send({
+    type: "HB_SYNC",
+    settings: { endpoint: "http://127.0.0.1:8787", token: "test-token" }
+  });
+  assert.equal(registrations.size, 0);
+
+  await send({ type: "HB_SET_SCRIPT_ENABLED", id: "two", enabled: true });
+  current = await send({ type: "HB_STATUS" });
+  assert.equal(registrations.size, 1);
+  assert.equal(current.scripts[0].registered, true);
 });
 
 test("clear removes every registration", async () => {

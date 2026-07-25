@@ -6,7 +6,9 @@
   "minimum_chrome_version": "120",
   "incognito": "spanning",
   "permissions": [
+    "activeTab",
     "storage",
+    "unlimitedStorage",
     "userScripts"
   ],
   "host_permissions": [
@@ -16,6 +18,14 @@
     "service_worker": "service-worker.js",
     "type": "module"
   },
+  "content_scripts": [
+    {
+      "matches": ["<all_urls>"],
+      "js": ["page-tracker.js"],
+      "run_at": "document_start",
+      "all_frames": false
+    }
+  ],
   "action": {
     "default_title": "HackyBonobo",
     "default_popup": "popup.html"

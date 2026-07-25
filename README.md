@@ -90,6 +90,12 @@ and the backend rescans it on every API request. Then:
 Deleting a file, setting `@enabled false`, or making a script incompatible causes its
 previous registration to be removed during the next explicit synchronization.
 
+The popup lists the catalog after synchronization. Each compatible script has an
+extension-local enable/disable toggle; that choice is retained across later catalog
+reloads. **Active on page** means the script started in the current document. Toggle
+changes control future page loads, so a script that already ran remains marked active
+until the page is reloaded.
+
 The disabled `regex-example.user.js.disabled` file demonstrates regex matching. Rename
 it to end in `.user.js`, press **Reload scripts**, and it becomes part of the catalog.
 
