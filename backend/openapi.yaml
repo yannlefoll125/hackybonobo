@@ -1,0 +1,224 @@
+openapi: 3.1.0
+info:
+  title: HackyBonobo Backend API
+  version: 0.1.0
+  description: |
+    Read-only API consumed by the HackyBonobo extension. A backend scans or stores
+    Tampermonkey-style userscripts and returns their normalized metadata and source.
+
+    The POC deliberately has no push/hot-reload endpoint. The extension synchronizes
+    only when its **Reload scripts** button is pressed.
+servers:
+  - url: http://127.0.0.1:8787
+    description: Default local POC backend
+tags:
+  - name: system
+  - name: scripts
+paths:
+  /healthz:
+    get:
+      tags: [system]
+      operationId: health
+      summary: Check backend availability
+      responses:
+        "200":
+          description: Backend is healthy
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status:
+                    type: string
+                    const: ok
+  /v1/scripts:
+    get:
+      tags: [scripts]
+      operationId: listScripts
+      summary: Return the complete desired userscript catalog
+      description: |
+        The extension treats this response as the desired state. Enabled and compatible
+        scripts are registered; scripts omitted from the response or marked disabled are
+        unregistered. The revision changes whenever a `.user.js` file changes.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Current catalog
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ScriptCatalog"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /v1/scripts/{scriptId}:
+    get:
+      tags: [scripts]
+      operationId: getScript
+      summary: Return one userscript
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: scriptId
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/ScriptId"
+      responses:
+        "200":
+          description: Userscript
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserScript"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          description: Script not found
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: opaque-token
+  responses:
+    Unauthorized:
+      description: Missing or invalid bearer token
+  schemas:
+    ScriptId:
+      type: string
+      pattern: "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$"
+      example: hb-example-banner
+    ScriptCatalog:
+      type: object
+      additionalProperties: false
+      required: [apiVersion, revision, generatedAt, scripts, diagnostics]
+      properties:
+        apiVersion:
+          type: string
+          const: hackybonobo/v1alpha1
+        revision:
+          type: string
+          description: Content-derived catalog revision.
+          pattern: "^sha256:[a-f0-9]{64}$"
+        generatedAt:
+          type: string
+          format: date-time
+        scripts:
+          type: array
+          items:
+            $ref: "#/components/schemas/UserScript"
+        diagnostics:
+          type: array
+          items:
+            $ref: "#/components/schemas/Diagnostic"
+    UserScript:
+      type: object
+      additionalProperties: false
+      required: [id, enabled, compatible, checksum, metadata, code, diagnostics]
+      properties:
+        id:
+          $ref: "#/components/schemas/ScriptId"
+        enabled:
+          type: boolean
+        compatible:
+          type: boolean
+          description: False when the script requests an unsupported POC feature.
+        checksum:
+          type: string
+          pattern: "^sha256:[a-f0-9]{64}$"
+        metadata:
+          $ref: "#/components/schemas/UserScriptMetadata"
+        code:
+          type: string
+          description: Complete UTF-8 `.user.js` source, including its metadata block.
+        diagnostics:
+          type: array
+          items:
+            $ref: "#/components/schemas/Diagnostic"
+    UserScriptMetadata:
+      type: object
+      additionalProperties: false
+      required:
+        - name
+        - namespace
+        - version
+        - description
+        - author
+        - matches
+        - includes
+        - excludes
+        - excludeMatches
+        - runAt
+        - injectInto
+        - noFrames
+        - grants
+        - extra
+      properties:
+        name:
+          type: string
+          minLength: 1
+        namespace:
+          type: string
+        version:
+          type: string
+        description:
+          type: string
+        author:
+          type: string
+        matches:
+          type: array
+          description: Values from `@match`; these must be Chromium match patterns.
+          items:
+            type: string
+        includes:
+          type: array
+          description: Values from `@include`; each is a wildcard or JavaScript `/regex/flags`.
+          items:
+            type: string
+        excludes:
+          type: array
+          description: Values from `@exclude`; each is a wildcard or JavaScript `/regex/flags`.
+          items:
+            type: string
+        excludeMatches:
+          type: array
+          description: Values from `@exclude-match`; these must be Chromium match patterns.
+          items:
+            type: string
+        runAt:
+          type: string
+          enum: [document-start, document-end, document-idle]
+        injectInto:
+          type: string
+          enum: [auto, content, page]
+          description: "`content`/`auto` use USER_SCRIPT; `page` uses MAIN."
+        noFrames:
+          type: boolean
+          description: True when the valueless `@noframes` directive is present.
+        grants:
+          type: array
+          description: POC supports only `none`; other values make the script incompatible.
+          items:
+            type: string
+        extra:
+          type: object
+          description: Unrecognized metadata preserved losslessly for future versions.
+          additionalProperties:
+            type: array
+            items:
+              type: string
+    Diagnostic:
+      type: object
+      required: [level, message]
+      properties:
+        level:
+          type: string
+          enum: [warning, error]
+        message:
+          type: string
+        scriptId:
+          $ref: "#/components/schemas/ScriptId"
+        file:
+          type: string

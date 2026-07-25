@@ -1,0 +1,90 @@
+:root {
+  color-scheme: light dark;
+  font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  background: #111827;
+  color: #f9fafb;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  min-width: 360px;
+  background: linear-gradient(145deg, #111827, #1f2937);
+}
+
+main { padding: 18px; }
+
+header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.mark {
+  display: grid;
+  width: 42px;
+  height: 42px;
+  place-items: center;
+  border-radius: 12px;
+  background: #fbbf24;
+  color: #111827;
+  font-size: 14px;
+  font-weight: 900;
+  box-shadow: 0 8px 24px #0005;
+}
+
+h1 { margin: 0; font-size: 19px; }
+header p { margin: 2px 0 0; color: #9ca3af; font-size: 12px; }
+
+form { display: grid; gap: 7px; }
+label { margin-top: 5px; color: #d1d5db; font-size: 12px; font-weight: 700; }
+
+input {
+  width: 100%;
+  border: 1px solid #4b5563;
+  border-radius: 8px;
+  padding: 9px 10px;
+  background: #111827;
+  color: #f9fafb;
+  outline: none;
+}
+
+input:focus { border-color: #fbbf24; box-shadow: 0 0 0 2px #fbbf2433; }
+
+button { font: inherit; cursor: pointer; }
+.primary {
+  margin-top: 9px;
+  border: 0;
+  border-radius: 8px;
+  padding: 10px 12px;
+  background: #fbbf24;
+  color: #111827;
+  font-weight: 800;
+}
+.primary:disabled { cursor: wait; opacity: .55; }
+
+.requirements, .result {
+  display: none;
+  margin: 0 0 12px;
+  border-radius: 8px;
+  padding: 10px 11px;
+  font-size: 12px;
+  line-height: 1.45;
+}
+.requirements.visible { display: block; background: #7f1d1d; color: #fee2e2; }
+.result.visible { display: block; margin: 12px 0 0; background: #0f172a; color: #cbd5e1; }
+.result.success { border-left: 3px solid #34d399; }
+.result.error { border-left: 3px solid #f87171; color: #fecaca; }
+
+footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: end;
+  gap: 18px;
+  margin-top: 14px;
+  color: #9ca3af;
+  font-size: 10px;
+}
+.link { border: 0; padding: 0; background: transparent; color: #fbbf24; font-size: 11px; }

@@ -1,0 +1,130 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+
+const registrations = new Map();
+const storage = {};
+let listener;
+let backendScripts = [makeScript("one")];
+
+function makeScript(id, overrides = {}) {
+  return {
+    id,
+    enabled: true,
+    compatible: true,
+    checksum: "sha256:" + "0".repeat(64),
+    code: `globalThis[${JSON.stringify(id)}] = true;`,
+    diagnostics: [],
+    metadata: {
+      name: id,
+      namespace: "tests",
+      version: "1",
+      description: "",
+      author: "",
+      matches: ["https://example.com/*"],
+      includes: [],
+      excludes: [],
+      excludeMatches: [],
+      runAt: "document-idle",
+      injectInto: "content",
+      noFrames: true,
+      grants: ["none"],
+      extra: {}
+    },
+    ...overrides
+  };
+}
+
+globalThis.chrome = {
+  storage: {
+    local: {
+      async get(keys) {
+        return Object.fromEntries(keys.filter((key) => key in storage).map((key) => [key, storage[key]]));
+      },
+      async set(value) {
+        Object.assign(storage, value);
+      }
+    }
+  },
+  extension: {
+    isAllowedIncognitoAccess(callback) {
+      callback(true);
+    }
+  },
+  userScripts: {
+    async getScripts() {
+      return [...registrations.values()];
+    },
+    async register(items) {
+      for (const item of items) registrations.set(item.id, item);
+    },
+    async update(items) {
+      for (const item of items) {
+        if (!registrations.has(item.id)) throw new Error("cannot update missing script");
+        registrations.set(item.id, item);
+      }
+    },
+    async unregister(filter) {
+      if (!filter) return registrations.clear();
+      for (const id of filter.ids) registrations.delete(id);
+    }
+  },
+  runtime: {
+    onMessage: {
+      addListener(value) {
+        listener = value;
+      }
+    }
+  }
+};
+
+globalThis.fetch = async (_url, options) => {
+  assert.equal(options.headers.Authorization, "Bearer test-token");
+  return new Response(JSON.stringify({
+    apiVersion: "hackybonobo/v1alpha1",
+    revision: "sha256:" + "1".repeat(64),
+    generatedAt: new Date().toISOString(),
+    scripts: backendScripts,
+    diagnostics: []
+  }), { status: 200, headers: { "content-type": "application/json" } });
+};
+
+await import("../service-worker.js");
+
+function send(message) {
+  return new Promise((resolve, reject) => {
+    const asyncResponse = listener(message, {}, (response) => {
+      if (response.ok) resolve(response.value);
+      else reject(new Error(response.error));
+    });
+    assert.equal(asyncResponse, true);
+  });
+}
+
+test("explicit sync adds, updates, and removes desired registrations", async () => {
+  const settings = { endpoint: "http://127.0.0.1:8787", token: "test-token" };
+  const first = await send({ type: "HB_SYNC", settings });
+  assert.deepEqual(
+    { registered: first.registered, added: first.added, updated: first.updated, removed: first.removed },
+    { registered: 1, added: 1, updated: 0, removed: 0 }
+  );
+  assert.deepEqual([...registrations.keys()], ["one"]);
+
+  backendScripts = [makeScript("two")];
+  const second = await send({ type: "HB_SYNC", settings });
+  assert.deepEqual(
+    { registered: second.registered, added: second.added, updated: second.updated, removed: second.removed },
+    { registered: 1, added: 1, updated: 0, removed: 1 }
+  );
+  assert.deepEqual([...registrations.keys()], ["two"]);
+
+  const status = await send({ type: "HB_STATUS" });
+  assert.equal(status.incognitoAllowed, true);
+  assert.equal(status.userScripts.count, 1);
+  assert.equal(status.settings.token, "test-token");
+});
+
+test("clear removes every registration", async () => {
+  const result = await send({ type: "HB_CLEAR" });
+  assert.equal(result.cleared, 1);
+  assert.equal(registrations.size, 0);
+});

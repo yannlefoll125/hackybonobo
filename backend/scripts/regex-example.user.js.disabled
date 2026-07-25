@@ -1,0 +1,15 @@
+// Rename this file to regex-example.user.js to enable it in the catalog.
+// ==UserScript==
+// @id             hb-regex-example
+// @name           Regex include example
+// @namespace      local.hackybonobo.examples
+// @version        0.1.0
+// @description    Demonstrates Tampermonkey-style regex include filtering.
+// @include        /^https:\/\/example\.org\/items\/[0-9]+(?:\?.*)?$/
+// @exclude        *://example.org/items/13*
+// @run-at         document-idle
+// @grant          none
+// @noframes
+// ==/UserScript==
+
+document.documentElement.dataset.hackybonoboRegexExample = "active";

@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>HackyBonobo</title>
+    <link rel="stylesheet" href="popup.css">
+  </head>
+  <body>
+    <main>
+      <header>
+        <div class="mark" aria-hidden="true">HB</div>
+        <div>
+          <h1>HackyBonobo</h1>
+          <p>Local userscript bridge</p>
+        </div>
+      </header>
+
+      <section id="requirements" class="requirements" aria-live="polite"></section>
+
+      <form id="settings-form">
+        <label for="endpoint">Backend URL</label>
+        <input id="endpoint" name="endpoint" type="url" spellcheck="false" required>
+
+        <label for="token">API token</label>
+        <input id="token" name="token" type="password" autocomplete="off" required>
+
+        <button id="reload" class="primary" type="submit">Reload scripts</button>
+      </form>
+
+      <div id="result" class="result" aria-live="polite">Loading status…</div>
+
+      <footer>
+        <button id="clear" class="link" type="button">Remove registered scripts</button>
+        <span>Changes apply on the next page load.</span>
+      </footer>
+    </main>
+    <script type="module" src="popup.js"></script>
+  </body>
+</html>

@@ -1,0 +1,11 @@
+services:
+  backend:
+    build: ./backend
+    ports:
+      - "127.0.0.1:8787:8787"
+    environment:
+      HB_API_TOKEN: "hackybonobo-poc-token"
+      HB_SCRIPTS_DIR: /scripts
+    volumes:
+      - ./backend/scripts:/scripts:ro
+    restart: unless-stopped

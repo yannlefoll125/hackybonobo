@@ -1,0 +1,23 @@
+{
+  "manifest_version": 3,
+  "name": "HackyBonobo POC",
+  "version": "0.1.0",
+  "description": "Loads local Tampermonkey-style userscripts from a HackyBonobo API.",
+  "minimum_chrome_version": "120",
+  "incognito": "spanning",
+  "permissions": [
+    "storage",
+    "userScripts"
+  ],
+  "host_permissions": [
+    "<all_urls>"
+  ],
+  "background": {
+    "service_worker": "service-worker.js",
+    "type": "module"
+  },
+  "action": {
+    "default_title": "HackyBonobo",
+    "default_popup": "popup.html"
+  }
+}
