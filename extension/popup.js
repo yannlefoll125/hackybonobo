@@ -32,32 +32,43 @@ function setBusy(busy) {
   clearButton.disabled = busy;
   importButton.disabled = busy;
   for (const toggle of scriptList.querySelectorAll("input[type=checkbox]")) {
-    toggle.disabled = busy || toggle.dataset.compatible !== "true";
+    toggle.disabled = busy || toggle.dataset.controllable !== "true";
   }
   reloadButton.textContent = busy ? "Reloading…" : "Reload scripts";
 }
 
 function queryActiveTab() {
+  if (!chrome.tabs?.query) return Promise.resolve(null);
   return new Promise((resolve) => {
-    chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
-      if (chrome.runtime.lastError) return resolve(null);
-      resolve(tabs[0] || null);
-    });
+    try {
+      chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
+        if (chrome.runtime.lastError) return resolve(null);
+        resolve(tabs[0] || null);
+      });
+    } catch {
+      resolve(null);
+    }
   });
 }
 
 async function loadPageState() {
-  const tab = await queryActiveTab();
-  if (!tab?.id) return { available: false, activeScriptIds: [] };
-  return new Promise((resolve) => {
-    chrome.tabs.sendMessage(tab.id, { type: "HB_PAGE_STATUS" }, (response) => {
-      if (chrome.runtime.lastError || !response) {
-        resolve({ available: false, activeScriptIds: [] });
-      } else {
-        resolve({ available: true, activeScriptIds: response.activeScriptIds || [] });
-      }
+  try {
+    const tab = await queryActiveTab();
+    if (!tab?.id || !chrome.tabs?.sendMessage) {
+      return { available: false, activeScriptIds: [] };
+    }
+    return await new Promise((resolve) => {
+      chrome.tabs.sendMessage(tab.id, { type: "HB_PAGE_STATUS" }, (response) => {
+        if (chrome.runtime.lastError || !response) {
+          resolve({ available: false, activeScriptIds: [] });
+        } else {
+          resolve({ available: true, activeScriptIds: response.activeScriptIds || [] });
+        }
+      });
     });
-  });
+  } catch {
+    return { available: false, activeScriptIds: [] };
+  }
 }
 
 function renderScripts(scripts, pageState) {
@@ -84,6 +95,7 @@ function renderScripts(scripts, pageState) {
     const detailParts = [];
     if (script.version) detailParts.push(`v${script.version}`);
     if (!script.compatible) detailParts.push("Unsupported features");
+    else if (!script.controllable) detailParts.push("Reload catalog for controls");
     else if (!script.registered && script.enabled) detailParts.push("Not registered");
     details.textContent = detailParts.join(" · ") || script.id;
     details.title = script.id;
@@ -100,13 +112,15 @@ function renderScripts(scripts, pageState) {
 
     const toggleLabel = document.createElement("label");
     toggleLabel.className = "switch";
-    toggleLabel.title = script.compatible ? "Enable or disable this script" : "This script is incompatible";
+    toggleLabel.title = !script.compatible
+      ? "This script is incompatible"
+      : script.controllable ? "Enable or disable this script" : "Reload scripts to enable controls";
     const toggle = document.createElement("input");
     toggle.type = "checkbox";
     toggle.checked = script.enabled;
-    toggle.disabled = isBusy || !script.compatible;
+    toggle.disabled = isBusy || !script.compatible || !script.controllable;
     toggle.dataset.scriptId = script.id;
-    toggle.dataset.compatible = String(script.compatible);
+    toggle.dataset.controllable = String(script.compatible && script.controllable);
     toggle.setAttribute("aria-label", `${script.enabled ? "Disable" : "Enable"} ${script.name}`);
     const slider = document.createElement("span");
     slider.className = "slider";
@@ -126,10 +140,7 @@ function describeLastSync(lastSync) {
 
 async function loadStatus() {
   try {
-    const [status, pageState] = await Promise.all([
-      send({ type: "HB_STATUS" }),
-      loadPageState()
-    ]);
+    const status = await send({ type: "HB_STATUS" });
     endpoint.value = status.settings.endpoint;
     token.value = status.settings.token;
     const notices = [];
@@ -140,8 +151,16 @@ async function loadStatus() {
     requirements.textContent = notices.join(" ");
     requirements.classList.toggle("visible", notices.length > 0);
     showResult(describeLastSync(status.lastSync), status.lastSync?.ok ? "success" : "");
+    renderScripts(status.scripts || [], { available: false, activeScriptIds: [] });
+
+    const pageState = await loadPageState();
     renderScripts(status.scripts || [], pageState);
   } catch (error) {
+    scriptList.replaceChildren();
+    const failure = document.createElement("p");
+    failure.className = "empty error-text";
+    failure.textContent = "Unable to load script status.";
+    scriptList.append(failure);
     showResult(error.message, "error");
   }
 }

@@ -28,7 +28,12 @@ async function userScriptsState() {
   }
   try {
     const scripts = await chrome.userScripts.getScripts();
-    return { available: true, count: scripts.length, ids: scripts.map((script) => script.id) };
+    return {
+      available: true,
+      count: scripts.length,
+      ids: scripts.map((script) => script.id),
+      registrations: scripts
+    };
   } catch (error) {
     return {
       available: false,
@@ -42,22 +47,36 @@ async function status() {
   const scriptState = await userScriptsState();
   const registeredIds = new Set(scriptState.ids || []);
   const overrides = stored.scriptOverrides || {};
-  const scripts = (stored.catalog?.scripts || []).map((script) => ({
-    id: script.id,
-    name: script.metadata.name,
-    version: script.metadata.version,
-    description: script.metadata.description,
-    enabled: Object.prototype.hasOwnProperty.call(overrides, script.id)
-      ? overrides[script.id]
-      : script.enabled,
-    compatible: script.compatible,
-    registered: registeredIds.has(script.id),
-    diagnostics: script.diagnostics || []
-  }));
+  const scripts = stored.catalog
+    ? stored.catalog.scripts.map((script) => ({
+        id: script.id,
+        name: script.metadata.name,
+        version: script.metadata.version,
+        description: script.metadata.description,
+        enabled: Object.prototype.hasOwnProperty.call(overrides, script.id)
+          ? overrides[script.id]
+          : script.enabled,
+        compatible: script.compatible,
+        controllable: true,
+        registered: registeredIds.has(script.id),
+        diagnostics: script.diagnostics || []
+      }))
+    : (scriptState.registrations || []).map((script) => ({
+        id: script.id,
+        name: script.id,
+        version: "",
+        description: "",
+        enabled: true,
+        compatible: true,
+        controllable: false,
+        registered: true,
+        diagnostics: []
+      }));
+  const { registrations: _registrations, ...publicScriptState } = scriptState;
   return {
     settings: { ...DEFAULT_SETTINGS, ...(stored.settings || {}) },
     lastSync: stored.lastSync || null,
-    userScripts: scriptState,
+    userScripts: publicScriptState,
     scripts,
     incognitoAllowed: await incognitoAllowed()
   };

@@ -124,6 +124,18 @@ test("explicit sync adds, updates, and removes desired registrations", async () 
   assert.deepEqual(status.scripts.map((script) => script.id), ["two"]);
   assert.equal(status.scripts[0].enabled, true);
   assert.equal(status.scripts[0].registered, true);
+  assert.equal(status.scripts[0].controllable, true);
+});
+
+test("status falls back to browser registrations before catalog metadata is cached", async () => {
+  const catalog = storage.catalog;
+  delete storage.catalog;
+  const current = await send({ type: "HB_STATUS" });
+  assert.deepEqual(current.scripts.map((script) => script.id), ["two"]);
+  assert.equal(current.scripts[0].registered, true);
+  assert.equal(current.scripts[0].controllable, false);
+  assert.equal("registrations" in current.userScripts, false);
+  storage.catalog = catalog;
 });
 
 test("a per-script toggle reconciles registrations and survives catalog reloads", async () => {

@@ -114,6 +114,7 @@ button { font: inherit; cursor: pointer; }
 }
 .script-list { display: grid; gap: 7px; }
 .empty { margin: 4px 0; color: #9ca3af; font-size: 12px; line-height: 1.4; }
+.error-text { color: #fecaca; }
 .script-row {
   display: flex;
   align-items: center;
