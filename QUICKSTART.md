@@ -18,6 +18,21 @@ docker compose up --build -d
 curl -fsS http://127.0.0.1:8787/healthz
 ```
 
+On Windows, open PowerShell in the repository root and run:
+
+```powershell
+.\start.ps1
+```
+
+The script uses Docker Desktop, waits up to 30 seconds for the backend, and prints
+container logs if startup fails. Use `.\start.ps1 -OpenDocs` to open Swagger UI when
+the backend is ready. If PowerShell blocks local scripts, run this once in the current
+terminal and retry:
+
+```powershell
+Set-ExecutionPolicy -Scope Process Bypass
+```
+
 The expected response is:
 
 ```json

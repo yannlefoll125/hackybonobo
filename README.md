@@ -48,6 +48,15 @@ Compose, and access to `brave://extensions`.
      http://127.0.0.1:8787/v1/scripts
    ```
 
+   On Windows with Docker Desktop, PowerShell users can run instead:
+
+   ```powershell
+   .\start.ps1
+   ```
+
+   Add `-OpenDocs` to open Swagger UI after the backend becomes healthy, or
+   `-NoBuild` to reuse the existing image.
+
 2. Open `brave://extensions`, enable **Developer mode**, click **Load unpacked**, and
    select this repository's `extension` directory.
 
