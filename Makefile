@@ -1,8 +1,12 @@
-.PHONY: start test backend-test extension-test
+.PHONY: start stop restart test backend-test extension-test
 
-start:
+start: stop
+	docker compose up --build -d
+
+stop:
 	docker compose down
-	docker compose up --build
+
+restart: stop start
 
 test: backend-test extension-test
 
