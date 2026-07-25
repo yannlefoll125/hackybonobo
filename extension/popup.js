@@ -10,10 +10,18 @@ const scriptList = document.querySelector("#script-list");
 const scriptCount = document.querySelector("#script-count");
 
 let isBusy = false;
+let statusGeneration = 0;
+
+const COMMAND_TIMEOUT_MS = 15_000;
+const PAGE_STATUS_TIMEOUT_MS = 750;
 
 function send(message) {
   return new Promise((resolve, reject) => {
+    const timeout = setTimeout(() => {
+      reject(new Error("Extension command timed out. Check the backend and try again."));
+    }, COMMAND_TIMEOUT_MS);
     chrome.runtime.sendMessage(message, (response) => {
+      clearTimeout(timeout);
       if (chrome.runtime.lastError) return reject(chrome.runtime.lastError);
       if (!response?.ok) return reject(new Error(response?.error || "Extension command failed"));
       resolve(response.value);
@@ -40,12 +48,15 @@ function setBusy(busy) {
 function queryActiveTab() {
   if (!chrome.tabs?.query) return Promise.resolve(null);
   return new Promise((resolve) => {
+    const timeout = setTimeout(() => resolve(null), PAGE_STATUS_TIMEOUT_MS);
     try {
       chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
+        clearTimeout(timeout);
         if (chrome.runtime.lastError) return resolve(null);
         resolve(tabs[0] || null);
       });
     } catch {
+      clearTimeout(timeout);
       resolve(null);
     }
   });
@@ -58,7 +69,12 @@ async function loadPageState() {
       return { available: false, activeScriptIds: [] };
     }
     return await new Promise((resolve) => {
+      const timeout = setTimeout(
+        () => resolve({ available: false, activeScriptIds: [] }),
+        PAGE_STATUS_TIMEOUT_MS
+      );
       chrome.tabs.sendMessage(tab.id, { type: "HB_PAGE_STATUS" }, (response) => {
+        clearTimeout(timeout);
         if (chrome.runtime.lastError || !response) {
           resolve({ available: false, activeScriptIds: [] });
         } else {
@@ -139,6 +155,7 @@ function describeLastSync(lastSync) {
 }
 
 async function loadStatus() {
+  const generation = ++statusGeneration;
   try {
     const status = await send({ type: "HB_STATUS" });
     endpoint.value = status.settings.endpoint;
@@ -153,8 +170,11 @@ async function loadStatus() {
     showResult(describeLastSync(status.lastSync), status.lastSync?.ok ? "success" : "");
     renderScripts(status.scripts || [], { available: false, activeScriptIds: [] });
 
-    const pageState = await loadPageState();
-    renderScripts(status.scripts || [], pageState);
+    // Page activity is supplemental. Never keep synchronization controls busy
+    // while waiting for a tab that may not accept extension messages.
+    loadPageState().then((pageState) => {
+      if (generation === statusGeneration) renderScripts(status.scripts || [], pageState);
+    });
   } catch (error) {
     scriptList.replaceChildren();
     const failure = document.createElement("p");

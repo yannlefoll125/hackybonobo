@@ -111,7 +111,8 @@ async function fetchCatalog(settings) {
       Accept: "application/json",
       Authorization: `Bearer ${settings.token}`
     },
-    cache: "no-store"
+    cache: "no-store",
+    signal: AbortSignal.timeout(15_000)
   });
   if (!response.ok) {
     let detail = "";
