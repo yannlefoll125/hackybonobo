@@ -81,8 +81,8 @@ appears.
 
 ## Editing and explicitly reloading scripts
 
-Edit or add `backend/scripts/*.user.js`. That directory is mounted read-only inside
-the container, but the backend rescans it on every API request. Then:
+Edit or add `backend/scripts/*.user.js`. The directory is mounted into the container,
+and the backend rescans it on every API request. Then:
 
 1. press **Reload scripts** in the extension;
 2. reload matching web pages.
@@ -92,6 +92,53 @@ previous registration to be removed during the next explicit synchronization.
 
 The disabled `regex-example.user.js.disabled` file demonstrates regex matching. Rename
 it to end in `.user.js`, press **Reload scripts**, and it becomes part of the catalog.
+
+## Importing a Tampermonkey backup
+
+The backend can import the ZIP produced by Tampermonkey's **Utilities → Export**
+feature. It imports every `.user.js` entry and reads the matching `.options.json` to
+preserve Tampermonkey's UUID and enabled state:
+
+1. Open the HackyBonobo extension popup.
+2. Select **Import Tampermonkey backup…**.
+3. Choose the export ZIP and the desired conflict behavior.
+4. Select **Import from Tampermonkey**.
+5. Review the per-script results, then select **Reload scripts now**.
+
+The importer opens as a full extension page in a regular Brave window, including when
+it was launched from a private window. It uses the backend URL and token last saved by
+the popup.
+
+The same operation is available directly through the API:
+
+```bash
+curl --fail-with-body \
+  -H 'Authorization: Bearer hackybonobo-poc-token' \
+  -F 'archive=@/path/to/tampermonkey-backup.zip' \
+  'http://127.0.0.1:8787/v1/imports/tampermonkey?conflict=skip'
+```
+
+On Windows PowerShell, call the Windows `curl.exe` executable explicitly:
+
+```powershell
+$Backup = (Get-ChildItem .\backend\example\*.zip | Select-Object -First 1).FullName
+curl.exe --fail-with-body `
+  -H "Authorization: Bearer hackybonobo-poc-token" `
+  -F "archive=@$Backup" `
+  "http://127.0.0.1:8787/v1/imports/tampermonkey?conflict=skip"
+```
+
+The conflict modes are:
+
+- `skip` (default): retain an existing script with different content;
+- `overwrite`: replace an existing script that has the same imported ID.
+
+Each response reports `created`, `overwritten`, `unchanged`, or `skipped` per script.
+Imported files are written to `backend/scripts/`. Tampermonkey metadata overrides and
+non-empty GM storage are reported as diagnostics but are not imported; `GM_*` APIs are
+outside the POC's current scope.
+
+After importing, press **Reload scripts** in the extension and reload matching pages.
 
 ## Supported userscript metadata
 
@@ -147,6 +194,7 @@ backend running:
 - OpenAPI JSON: `http://127.0.0.1:8787/openapi.json`
 - OpenAPI YAML: `http://127.0.0.1:8787/openapi.yaml`
 - catalog: `GET http://127.0.0.1:8787/v1/scripts`
+- Tampermonkey import: `POST http://127.0.0.1:8787/v1/imports/tampermonkey`
 
 The extension treats each catalog response as desired state. It registers enabled,
 compatible scripts and removes registrations absent from the response.
@@ -167,7 +215,8 @@ The POC backend:
 - publishes only on `127.0.0.1` through Compose;
 - requires an API bearer token;
 - accepts only extension-shaped CORS origins;
-- mounts the host scripts directory read-only.
+- exposes only the host scripts directory as a writable mount, which is required for
+  imports.
 
 The checked-in token is intentionally a development default, not a secret. Before
 using this beyond the POC, change `HB_API_TOKEN` in `docker-compose.yml` and enter the
@@ -195,7 +244,7 @@ docker compose down
 
 - WebSocket/SSE change notification and hot reload;
 - disposal hooks for safely replacing a running script;
-- `GM_*` APIs, `@require`, resources, storage, menus, and update URLs;
+- `GM_*` APIs, `@require`, resources, imported GM storage, menus, and update URLs;
 - optional per-site permission requests instead of the POC's `<all_urls>` permission;
 - HTTPS/non-loopback backends and production token provisioning;
 - Firefox support and automated Brave UI tests.

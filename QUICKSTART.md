@@ -97,6 +97,39 @@ Edit `backend/scripts/example-banner.user.js`, then:
 This explicit workflow is intentional in the POC. Automatic change notification and
 hot reload are deferred features.
 
+## Import a Tampermonkey export
+
+With the backend running:
+
+1. open the HackyBonobo popup;
+2. select **Import Tampermonkey backup…**;
+3. choose a Tampermonkey export ZIP;
+4. select **Import from Tampermonkey**;
+5. review the result and select **Reload scripts now**.
+
+The page uses the backend URL and API token saved by the popup. You can alternatively
+upload through the API:
+
+```bash
+curl --fail-with-body \
+  -H 'Authorization: Bearer hackybonobo-poc-token' \
+  -F 'archive=@/path/to/tampermonkey-backup.zip' \
+  'http://127.0.0.1:8787/v1/imports/tampermonkey?conflict=skip'
+```
+
+PowerShell users can import the example archive with:
+
+```powershell
+$Backup = (Get-ChildItem .\backend\example\*.zip | Select-Object -First 1).FullName
+curl.exe --fail-with-body `
+  -H "Authorization: Bearer hackybonobo-poc-token" `
+  -F "archive=@$Backup" `
+  "http://127.0.0.1:8787/v1/imports/tampermonkey?conflict=skip"
+```
+
+Then press **Reload scripts** in the extension and reload matching pages. Change the
+query to `conflict=overwrite` when an imported script should replace an existing copy.
+
 ## Troubleshooting
 
 ### “User Scripts are disabled”

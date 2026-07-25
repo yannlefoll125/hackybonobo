@@ -9,3 +9,4 @@ extension-test:
 	node --test extension/tests/*.test.mjs
 	node --check extension/service-worker.js
 	node --check extension/popup.js
+	node --check extension/import.js

@@ -14,6 +14,7 @@ servers:
 tags:
   - name: system
   - name: scripts
+  - name: imports
 paths:
   /healthz:
     get:
@@ -76,6 +77,49 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "404":
           description: Script not found
+  /v1/imports/tampermonkey:
+    post:
+      tags: [imports]
+      operationId: importTampermonkey
+      summary: Import userscripts from a Tampermonkey ZIP backup
+      description: |
+        Imports every `.user.js` entry, using its matching `.options.json` UUID and
+        enabled state when available. Imported files are immediately visible in the
+        catalog, but the extension still requires an explicit Reload scripts action.
+        GM storage and per-script metadata overrides are reported but not imported.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: conflict
+          in: query
+          required: false
+          description: Behavior when the target script already exists with different content.
+          schema:
+            type: string
+            enum: [skip, overwrite]
+            default: skip
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [archive]
+              properties:
+                archive:
+                  type: string
+                  format: binary
+      responses:
+        "200":
+          description: Per-script import result and diagnostics
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TampermonkeyImportResult"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "422":
+          description: Invalid, unsafe, or empty Tampermonkey archive
 components:
   securitySchemes:
     bearerAuth:
@@ -222,3 +266,33 @@ components:
           $ref: "#/components/schemas/ScriptId"
         file:
           type: string
+    TampermonkeyImportResult:
+      type: object
+      additionalProperties: false
+      required: [format, scripts, diagnostics]
+      properties:
+        format:
+          type: string
+          const: tampermonkey-zip
+        scripts:
+          type: array
+          items:
+            $ref: "#/components/schemas/TampermonkeyImportedScript"
+        diagnostics:
+          type: array
+          items:
+            $ref: "#/components/schemas/Diagnostic"
+    TampermonkeyImportedScript:
+      type: object
+      additionalProperties: false
+      required: [sourceFile, targetFile, scriptId, action]
+      properties:
+        sourceFile:
+          type: string
+        targetFile:
+          type: string
+        scriptId:
+          $ref: "#/components/schemas/ScriptId"
+        action:
+          type: string
+          enum: [created, overwritten, unchanged, skipped]

@@ -65,6 +65,18 @@ button { font: inherit; cursor: pointer; }
 }
 .primary:disabled { cursor: wait; opacity: .55; }
 
+.secondary {
+  width: 100%;
+  margin-top: 9px;
+  border: 1px solid #4b5563;
+  border-radius: 8px;
+  padding: 9px 12px;
+  background: transparent;
+  color: #f9fafb;
+  font-weight: 700;
+}
+.secondary:hover { border-color: #fbbf24; color: #fbbf24; }
+
 .requirements, .result {
   display: none;
   margin: 0 0 12px;

@@ -7,5 +7,5 @@ services:
       HB_API_TOKEN: "hackybonobo-poc-token"
       HB_SCRIPTS_DIR: /scripts
     volumes:
-      - ./backend/scripts:/scripts:ro
+      - ./backend/scripts:/scripts
     restart: unless-stopped

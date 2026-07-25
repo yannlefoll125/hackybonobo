@@ -2,6 +2,7 @@ const form = document.querySelector("#settings-form");
 const endpoint = document.querySelector("#endpoint");
 const token = document.querySelector("#token");
 const reloadButton = document.querySelector("#reload");
+const importButton = document.querySelector("#import");
 const clearButton = document.querySelector("#clear");
 const requirements = document.querySelector("#requirements");
 const result = document.querySelector("#result");
@@ -78,6 +79,20 @@ clearButton.addEventListener("click", async () => {
   } finally {
     setBusy(false);
   }
+});
+
+importButton.addEventListener("click", () => {
+  const url = chrome.runtime.getURL("import.html");
+  // Spanning-mode extension pages cannot be main-frame pages in a private window.
+  // Always open the importer in an existing regular window, or create one.
+  chrome.windows.getAll({ windowTypes: ["normal"] }, (windows) => {
+    const regularWindow = windows.find((window) => !window.incognito);
+    if (regularWindow) {
+      chrome.tabs.create({ windowId: regularWindow.id, url });
+    } else {
+      chrome.windows.create({ url, incognito: false });
+    }
+  });
 });
 
 loadStatus();

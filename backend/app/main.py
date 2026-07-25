@@ -4,13 +4,19 @@ import hmac
 import os
 from datetime import datetime, timezone
 from pathlib import Path
+from typing import Literal
 
-from fastapi import Depends, FastAPI, Header, HTTPException
+from fastapi import Depends, FastAPI, File, Header, HTTPException, Query, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 import yaml
 
 from .parser import load_catalog
+from .tampermonkey import (
+    MAX_ARCHIVE_BYTES,
+    TampermonkeyImportError,
+    import_tampermonkey_archive,
+)
 
 
 APP_ROOT = Path(__file__).resolve().parents[1]
@@ -26,7 +32,7 @@ app.add_middleware(
     CORSMiddleware,
     allow_origin_regex=r"^chrome-extension://[a-p]{32}$",
     allow_credentials=False,
-    allow_methods=["GET"],
+    allow_methods=["GET", "POST"],
     allow_headers=["Authorization"],
 )
 
@@ -77,3 +83,20 @@ def get_script(script_id: str) -> dict[str, object]:
         if script["id"] == script_id:
             return script
     raise HTTPException(status_code=404, detail="script not found")
+
+
+@app.post(
+    "/v1/imports/tampermonkey",
+    tags=["imports"],
+    dependencies=[Depends(require_token)],
+)
+async def import_tampermonkey(
+    archive: UploadFile = File(..., description="Tampermonkey ZIP backup"),
+    conflict: Literal["skip", "overwrite"] = Query(default="skip"),
+) -> dict[str, object]:
+    content = await archive.read(MAX_ARCHIVE_BYTES + 1)
+    await archive.close()
+    try:
+        return import_tampermonkey_archive(content, SCRIPTS_DIR, conflict)
+    except TampermonkeyImportError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error

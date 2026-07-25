@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Import Tampermonkey backup · HackyBonobo</title>
+    <link rel="stylesheet" href="import.css">
+  </head>
+  <body>
+    <main>
+      <header>
+        <div class="mark" aria-hidden="true">HB</div>
+        <div>
+          <p class="eyebrow">HackyBonobo</p>
+          <h1>Import from Tampermonkey</h1>
+          <p class="intro">
+            Select a ZIP created with Tampermonkey’s Utilities → Export command.
+            Scripts are imported into your configured local backend.
+          </p>
+        </div>
+      </header>
+
+      <section class="card">
+        <div class="backend-row">
+          <div>
+            <span class="label">Backend</span>
+            <code id="backend-url">Loading…</code>
+          </div>
+          <span id="backend-state" class="badge">Checking</span>
+        </div>
+
+        <form id="import-form">
+          <label class="file-picker" for="archive">
+            <span class="file-title">Tampermonkey backup ZIP</span>
+            <span id="file-name" class="file-name">Choose a file…</span>
+            <input id="archive" name="archive" type="file" accept=".zip,application/zip" required>
+          </label>
+
+          <label for="conflict">When a script already exists</label>
+          <select id="conflict" name="conflict">
+            <option value="skip">Keep the existing script</option>
+            <option value="overwrite">Overwrite it with the imported script</option>
+          </select>
+
+          <button id="import-submit" class="primary" type="submit">Import from Tampermonkey</button>
+        </form>
+      </section>
+
+      <section id="status" class="status" aria-live="polite"></section>
+      <section id="results" class="results" aria-live="polite"></section>
+
+      <section id="next-step" class="card next-step" hidden>
+        <div>
+          <h2>Apply imported scripts</h2>
+          <p>Synchronize the new backend catalog with Brave, then reload matching pages.</p>
+        </div>
+        <button id="reload-scripts" class="secondary" type="button">Reload scripts now</button>
+      </section>
+    </main>
+    <script type="module" src="import.js"></script>
+  </body>
+</html>

@@ -6,13 +6,13 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 
-RUN useradd --system --user-group --no-create-home --shell /usr/sbin/nologin hackybonobo
+RUN useradd --uid 1000 --user-group --no-create-home --shell /usr/sbin/nologin hackybonobo
 
 COPY requirements.txt ./
 RUN pip install --no-cache-dir -r requirements.txt
 
 COPY app ./app
-COPY scripts ./scripts
+COPY --chown=hackybonobo:hackybonobo scripts ./scripts
 COPY openapi.yaml ./openapi.yaml
 
 USER hackybonobo

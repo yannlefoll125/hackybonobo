@@ -13,6 +13,7 @@ DIRECTIVE_RE = re.compile(r"^\s*//\s*@([\w-]+)(?:\s+(.*?))?\s*$")
 VALID_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$")
 RUN_AT_VALUES = {"document-start", "document-end", "document-idle"}
 INJECT_VALUES = {"auto", "content", "page"}
+BARE_MATCH_RE = re.compile(r"^(?:\*|https?|ftp)://[^/]+$")
 
 
 class ScriptParseError(ValueError):
@@ -41,6 +42,12 @@ def _boolean(value: str, default: bool) -> bool:
     raise ScriptParseError(f"expected a boolean, got {value!r}")
 
 
+def _match_pattern(value: str) -> str:
+    # Tampermonkey accepts a bare origin, while Chromium's match-pattern grammar
+    # requires a path component. `/` preserves the exact-origin intent.
+    return value + "/" if BARE_MATCH_RE.fullmatch(value) else value
+
+
 def _script_id(headers: dict[str, list[str]], name: str, namespace: str) -> str:
     explicit = _one(headers, "id")
     if explicit:
@@ -54,8 +61,7 @@ def _script_id(headers: dict[str, list[str]], name: str, namespace: str) -> str:
     return f"hb-{digest}"
 
 
-def parse_script(path: Path) -> ParsedScript:
-    source = path.read_text(encoding="utf-8")
+def parse_script_source(source: str) -> ParsedScript:
     lines = source.splitlines()
     try:
         start = lines.index(HEADER_START)
@@ -75,7 +81,7 @@ def parse_script(path: Path) -> ParsedScript:
         raise ScriptParseError("@name is required")
     namespace = _one(headers, "namespace", "local.hackybonobo")
     version = _one(headers, "version", "0.0.0")
-    matches = headers.get("match", [])
+    matches = [_match_pattern(value) for value in headers.get("match", [])]
     includes = headers.get("include", [])
     if not matches and not includes:
         raise ScriptParseError("at least one @match or @include is required")
@@ -130,7 +136,9 @@ def parse_script(path: Path) -> ParsedScript:
             "matches": matches,
             "includes": includes,
             "excludes": headers.get("exclude", []),
-            "excludeMatches": headers.get("exclude-match", []),
+            "excludeMatches": [
+                _match_pattern(value) for value in headers.get("exclude-match", [])
+            ],
             "runAt": run_at,
             "injectInto": inject_into,
             "noFrames": "noframes" in headers,
@@ -141,6 +149,10 @@ def parse_script(path: Path) -> ParsedScript:
         "diagnostics": diagnostics,
     }
     return ParsedScript(value=value, diagnostics=diagnostics)
+
+
+def parse_script(path: Path) -> ParsedScript:
+    return parse_script_source(path.read_text(encoding="utf-8"))
 
 
 def load_catalog(directory: Path) -> tuple[list[dict[str, Any]], list[dict[str, Any]], str]:
