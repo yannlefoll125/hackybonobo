@@ -5,3 +5,9 @@ __pycache__/
 .DS_Store
 *.crx
 *.pem
+
+# Personal/imported userscripts — keep only the shipped examples
+backend/scripts/*.user.js
+backend/scripts/*.user.js.disabled
+!backend/scripts/example-banner.user.js
+!backend/scripts/regex-example.user.js.disabled
