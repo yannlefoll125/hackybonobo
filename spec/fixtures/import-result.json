@@ -1,0 +1,46 @@
+{
+  "format": "tampermonkey-zip",
+  "scripts": [
+    {
+      "sourceFile": "Full Example.user.js",
+      "targetFile": "<implementation-defined storage locator>",
+      "scriptId": "hb-full-example",
+      "action": "created"
+    },
+    {
+      "sourceFile": "Minimal Example.user.js",
+      "targetFile": "<implementation-defined storage locator>",
+      "scriptId": "hb-32531b9318b2d810",
+      "action": "created"
+    },
+    {
+      "sourceFile": "Needs GM APIs.user.js",
+      "targetFile": "<implementation-defined storage locator>",
+      "scriptId": "tm-7c1f0e2a-3b4c-4d5e-8f90-a1b2c3d4e5f6",
+      "action": "created"
+    }
+  ],
+  "diagnostics": [
+    {
+      "level": "error",
+      "file": "Broken.user.js",
+      "message": "missing a complete ==UserScript== metadata block"
+    },
+    {
+      "level": "warning",
+      "file": "Needs GM APIs.options.json",
+      "message": "Tampermonkey per-script metadata overrides are not imported; source metadata is used."
+    },
+    {
+      "level": "warning",
+      "file": "Needs GM APIs.storage.json",
+      "message": "Tampermonkey GM storage is not imported because GM_* APIs are not supported yet."
+    },
+    {
+      "level": "error",
+      "message": "POC supports only @grant none; unsupported: GM_setValue, GM_getValue",
+      "file": "Needs GM APIs.user.js",
+      "scriptId": "tm-7c1f0e2a-3b4c-4d5e-8f90-a1b2c3d4e5f6"
+    }
+  ]
+}

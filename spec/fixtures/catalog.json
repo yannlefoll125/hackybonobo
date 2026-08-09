@@ -1,0 +1,119 @@
+{
+  "apiVersion": "hackybonobo/v1alpha1",
+  "revision": "<implementation-defined; see CONTRACT.md 6.2>",
+  "generatedAt": "<RFC3339 UTC at request time>",
+  "scripts": [
+    {
+      "id": "hb-32531b9318b2d810",
+      "enabled": true,
+      "compatible": true,
+      "checksum": "sha256:25e8e64562a8364be0f381891556abf4948add306d9a13bb2462583faf966ee0",
+      "metadata": {
+        "name": "Minimal Example",
+        "namespace": "local.hackybonobo",
+        "version": "0.0.0",
+        "description": "",
+        "author": "",
+        "matches": [
+          "https://example.com/"
+        ],
+        "includes": [],
+        "excludes": [],
+        "excludeMatches": [],
+        "runAt": "document-idle",
+        "injectInto": "auto",
+        "noFrames": false,
+        "grants": [
+          "none"
+        ],
+        "extra": {}
+      },
+      "code": "// ==UserScript==\n// @name         Minimal Example\n// @match        https://example.com\n// @enabled        true\n// ==/UserScript==\nconsole.log(\"minimal\");\n",
+      "diagnostics": []
+    },
+    {
+      "id": "hb-full-example",
+      "enabled": false,
+      "compatible": true,
+      "checksum": "sha256:20936c57df86ee6265e751f7bb50b877f8ab9736e59da0eb3077ac66281c5bc7",
+      "metadata": {
+        "name": "Full Example",
+        "namespace": "https://example.test/ns",
+        "version": "2.3.1",
+        "description": "Exercises every supported directive.",
+        "author": "Someone",
+        "matches": [
+          "https://example.com/*",
+          "http://sub.example.com/"
+        ],
+        "includes": [
+          "/^https?://regex\\.example\\.com/.*$/"
+        ],
+        "excludes": [
+          "https://example.com/private/*"
+        ],
+        "excludeMatches": [
+          "https://example.com/admin/*"
+        ],
+        "runAt": "document-start",
+        "injectInto": "page",
+        "noFrames": true,
+        "grants": [
+          "none"
+        ],
+        "extra": {
+          "license": [
+            "MIT"
+          ],
+          "require": [
+            "https://example.test/lib.js"
+          ]
+        }
+      },
+      "code": "// ==UserScript==\n// @id            hb-full-example\n// @name          Full Example\n// @namespace     https://example.test/ns\n// @version       2.3.1\n// @description   Exercises every supported directive.\n// @author        Someone\n// @match         https://example.com/*\n// @match         http://sub.example.com\n// @include       /^https?://regex\\.example\\.com/.*$/\n// @exclude       https://example.com/private/*\n// @exclude-match https://example.com/admin/*\n// @run-at        document-start\n// @noframes\n// @sandbox       MAIN_WORLD\n// @grant         none\n// @enabled       false\n// @license       MIT\n// @require       https://example.test/lib.js\n// ==/UserScript==\nconsole.log(\"full\");\n",
+      "diagnostics": []
+    },
+    {
+      "id": "tm-7c1f0e2a-3b4c-4d5e-8f90-a1b2c3d4e5f6",
+      "enabled": false,
+      "compatible": false,
+      "checksum": "sha256:1aacc4021f1d98173b8e66f68b5655aa190e02d95f823616c80dac2dd7a7f86f",
+      "metadata": {
+        "name": "Needs GM APIs",
+        "namespace": "local.hackybonobo",
+        "version": "0.0.0",
+        "description": "",
+        "author": "",
+        "matches": [
+          "https://example.com/*"
+        ],
+        "includes": [],
+        "excludes": [],
+        "excludeMatches": [],
+        "runAt": "document-idle",
+        "injectInto": "auto",
+        "noFrames": false,
+        "grants": [
+          "GM_setValue",
+          "GM_getValue"
+        ],
+        "extra": {}
+      },
+      "code": "// ==UserScript==\n// @name         Needs GM APIs\n// @match        https://example.com/*\n// @grant        GM_setValue\n// @grant        GM_getValue\n// @id             tm-7c1f0e2a-3b4c-4d5e-8f90-a1b2c3d4e5f6\n// @enabled        false\n// ==/UserScript==\nconsole.log(\"incompatible\");\n",
+      "diagnostics": [
+        {
+          "level": "error",
+          "message": "POC supports only @grant none; unsupported: GM_setValue, GM_getValue"
+        }
+      ]
+    }
+  ],
+  "diagnostics": [
+    {
+      "level": "error",
+      "message": "POC supports only @grant none; unsupported: GM_setValue, GM_getValue",
+      "scriptId": "tm-7c1f0e2a-3b4c-4d5e-8f90-a1b2c3d4e5f6",
+      "file": "<implementation-defined storage locator>"
+    }
+  ]
+}

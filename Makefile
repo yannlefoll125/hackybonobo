@@ -1,4 +1,4 @@
-.PHONY: start stop restart test backend-test extension-test
+.PHONY: start stop restart test backend-test extension-test spec-check
 
 start: stop
 	docker compose up --build -d
@@ -8,7 +8,12 @@ stop:
 
 restart: stop start
 
-test: backend-test extension-test
+test: backend-test extension-test spec-check
+
+# The contract pack ships a copy of openapi.yaml so it stays self-contained.
+# Fail loudly if it drifts from the backend's authoritative copy.
+spec-check:
+	diff -u backend/openapi.yaml spec/openapi.yaml
 
 backend-test:
 	PYTHONPATH=backend python3 -m unittest discover -s backend/tests -v
