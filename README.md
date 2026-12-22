@@ -255,3 +255,7 @@ docker compose down
 - optional per-site permission requests instead of the POC's `<all_urls>` permission;
 - HTTPS/non-loopback backends and production token provisioning;
 - Firefox support and automated Brave UI tests.
+
+## License
+
+Released under the [MIT License](LICENSE). Copyright (c) 2026 Yann Le Foll.
